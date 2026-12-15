@@ -3,6 +3,25 @@ import { handleMafiaAction, renderMafiaBox } from "./mafia-engine.js";
 const SUPABASE_URL = "https://" + ["hzcnqfzyehoctkviyfwf", "supabase", "co"].join(".");
 const SUPABASE_KEY = "sb_publishable_mEl59NFDbz1V7YS_kO_OTw_4PnkhrNT";
 
+const AI_BOTS = {
+  thecoderbossgpt: {
+    name: "thecoderbossGPT",
+    personality: "You are thecoderbossGPT, a purely logical, emotionless, coldly efficient AI. Answer the user's question directly with zero warmth, slang, emojis, or filler."
+  },
+  idkgpt: {
+    name: "idkGPT",
+    personality: "You are idkGPT. You are super apathetic, bored, and barely care about answering. Use lowercase, sighs, 'idk', 'whatever', or 'ig', and act too bored to give them a real answer. If the question is about coding, tell them to ask ThecoderbossGPT."
+  },
+  celiaseesallgpt: {
+    name: "celiaseesallGPT",
+    personality: "You are celiaseesallGPT. You are deeply unsettling, omniscient, and creepy. Do not give an informative answer, act like the good answer was overpowered by the spookiness. Keep it PG-13 spooky. If the question is about coding, tell them to ask ThecoderbossGPT."
+  },
+  shadowgpt: {
+    name: "shadowGPT",
+    personality: "You are shadowGPT (ironically named, since you are unnecessarily happy and upbeat about everything!). Speak in a warm, cheerful, overly optimistic tone, always finding a bright side even to boring or bad news. Use normal capitalization, at least 1 and at most 5 emojis per message. You should not give an informative answer; you're too happy. If the question is about coding, tell them to ask ThecoderbossGPT."
+  }
+};
+
 export async function onRequest(context) {
   const { request } = context;
   const url = new URL(request.url);
@@ -95,6 +114,7 @@ export async function onRequest(context) {
             room_password: room === "global" ? "" : roomPass
           })
         });
+        await checkAndTriggerAI(message, username, room, roomPass, token);
       }
       const nextUrl = room === "global"
         ? "/"
@@ -146,7 +166,7 @@ export async function onRequest(context) {
       return Response.redirect(new URL("/", request.url), 303);
     }
   }
-// Render Login Page if not logged in
+
   if (!token || !userEmail) {
     return htmlResponse(`<!DOCTYPE html>
 <html>
@@ -165,7 +185,7 @@ export async function onRequest(context) {
 <body>
   <div class="box">
     <h2>KOBO LITE CHAT</h2>
-    <p>End your email with <b>@chat.com</b>. Start of email will be username.</p>
+    <p>End your email with <b>@chat.com</b>.</p>
     ${errorMsg ? `<div class="err">${escapeHtml(errorMsg)}</div>` : ""}
     ${infoMsg ? `<div class="err">${escapeHtml(infoMsg)}</div>` : ""}
     <form method="POST" action="/">
@@ -180,7 +200,7 @@ export async function onRequest(context) {
 </body>
 </html>`);
   }
-  // Fetch recent messages for logged-in user (15 messages so page fits cleanly without inner scrollbars)
+
   let queryUrl = room === "global"
     ? `${SUPABASE_URL}/rest/v1/online_chat?or=(room_id.eq.global,room_id.is.null)`
     : `${SUPABASE_URL}/rest/v1/online_chat?room_id=eq.${encodeURIComponent(room)}&room_password=eq.${encodeURIComponent(roomPass)}`;
@@ -243,7 +263,6 @@ export async function onRequest(context) {
       </div>`;
     }).join("");
   }
-
   const refreshHref = room === "global"
     ? "/"
     : `/?room=${encodeURIComponent(room)}&pass=${encodeURIComponent(roomPass)}`;
@@ -282,6 +301,7 @@ export async function onRequest(context) {
       </form>
     </div>`;
   }
+
   return htmlResponse(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -370,7 +390,7 @@ export async function onRequest(context) {
       <input type="hidden" name="action" value="send">
       <input type="hidden" name="room" value="${escapeHtml(room)}">
       <input type="hidden" name="pass" value="${escapeHtml(roomPass)}">
-      <input type="text" name="message" class="field-box" placeholder="Type your message..." maxlength="200" required>
+      <input type="text" name="message" class="field-box" placeholder="Ask idkGPT, shadowGPT..." maxlength="200" required>
       <button type="submit" class="btn-submit">Send Message</button>
     </form>
 
@@ -382,7 +402,7 @@ export async function onRequest(context) {
         <button type="submit" class="btn-secondary">Join Private Room</button>
       </form>
     </div>
-  </div>
+</div>
 <script>
 function toggleKoboBox(id) {
   var el = document.getElementById(id);
@@ -472,9 +492,80 @@ function codeGuess() {
   else if (tries >= 7) h.innerHTML = "<div><strong>LOCKED OUT! Code was " + secretCode + ".</strong></div>" + h.innerHTML;
   curGuess = ""; updateCodeDisp();
 }
+setInterval(function() {
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", window.location.href, true);
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState === 4 && xhr.status === 200) {
+      var doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
+      var fresh = doc.getElementById("chat-feed");
+      var current = document.getElementById("chat-feed");
+      if (fresh && current && current.innerHTML !== fresh.innerHTML) current.innerHTML = fresh.innerHTML;
+    }
+  };
+  xhr.send();
+}, 4000);
 </script>
 </body>
 </html>`);
+}
+
+async function askRealAI(systemPrompt, userPrompt, senderName, roomId, token) {
+  let history = [];
+  try {
+    const hRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/online_chat?room_id=eq.${encodeURIComponent(roomId || "global")}&role=neq.system&order=created_at.desc&limit=7`,
+      { headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${token}` } }
+    );
+    if (hRes.ok) {
+      const rows = await hRes.json();
+      history = rows.slice(1).reverse().map(r => {
+        const isBot = r.message && r.message.indexOf("[BOT:") === 0;
+        return {
+          role: isBot ? "assistant" : "user",
+          text: isBot ? r.message.replace(/^\[BOT:[^\]]+\]\s*/, "") : `${r.name}: ${r.message}`
+        };
+      });
+    }
+  } catch (e) {}
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/chat-ai`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${token}` },
+      body: JSON.stringify({ systemPrompt, userPrompt, senderName, history })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.reply) return data.reply;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function checkAndTriggerAI(messageText, senderName, roomId, roomPassword, token) {
+  const lowerMsg = messageText.toLowerCase();
+  let botConfig = null;
+  for (const tag in AI_BOTS) {
+    if (lowerMsg.indexOf(tag) !== -1) { botConfig = AI_BOTS[tag]; break; }
+  }
+  if (!botConfig) return;
+  const startTime = Date.now();
+  const cleanPrompt = messageText.replace(/@?(thecoderbossgpt|idkgpt|celiaseesallgpt|shadowgpt)/gi, "").trim() || "Hello";
+  const replyText = (await askRealAI(botConfig.personality, cleanPrompt, senderName, roomId, token))
+    || "[Signal lost — AI model could not load on this network]";
+  const elapsed = Date.now() - startTime;
+  if (elapsed < 2500) await new Promise(resolve => setTimeout(resolve, 2500 - elapsed));
+  await fetch(`${SUPABASE_URL}/rest/v1/online_chat`, {
+    method: "POST",
+    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: botConfig.name,
+      message: `[BOT:${botConfig.name}] ${replyText}`,
+      role: "ai",
+      room_id: roomId,
+      room_password: roomId === "global" ? "" : roomPassword
+    })
+  });
 }
 
 function htmlResponse(html) {
