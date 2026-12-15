@@ -165,7 +165,7 @@ export async function onRequest(context) {
 <body>
   <div class="box">
     <h2>KOBO LITE CHAT</h2>
-    <p>End your email with <b>@chat.com</b>.</p>
+    <p>End your email with <b>@chat.com</b>. Start of email will be username.</p>
     ${errorMsg ? `<div class="err">${escapeHtml(errorMsg)}</div>` : ""}
     ${infoMsg ? `<div class="err">${escapeHtml(infoMsg)}</div>` : ""}
     <form method="POST" action="/">
@@ -176,7 +176,6 @@ export async function onRequest(context) {
       <button type="submit" name="action" value="login">Log In</button>
       <button type="submit" name="action" value="signup" style="background:#fff;color:#000;">Sign Up</button>
     </form>
-    <p><a href="/">Back to Homepage</a></p>
   </div>
 </body>
 </html>`);
