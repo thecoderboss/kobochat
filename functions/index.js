@@ -105,6 +105,7 @@ export async function onRequest(context) {
             "apikey": SUPABASE_KEY,
             "Authorization": `Bearer ${token}`,
             "Content-Type": "application/json"
+            "x-chat-site": "koboweb-v02-chat"
           },
           body: JSON.stringify({
             name: username,
@@ -557,7 +558,7 @@ async function checkAndTriggerAI(messageText, senderName, roomId, roomPassword, 
   if (elapsed < 2500) await new Promise(resolve => setTimeout(resolve, 2500 - elapsed));
   await fetch(`${SUPABASE_URL}/rest/v1/online_chat`, {
     method: "POST",
-    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${token}`, "Content-Type": "application/json", "x-chat-site": "koboweb-v02-chat" },
     body: JSON.stringify({
       name: botConfig.name,
       message: `[BOT:${botConfig.name}] ${replyText}`,
