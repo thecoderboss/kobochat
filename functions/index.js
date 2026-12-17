@@ -25,6 +25,7 @@ const AI_BOTS = {
 export async function onRequest(context) {
   const { request } = context;
   const url = new URL(request.url);
+  const userTz = (request.cf && request.cf.timezone) || "America/Toronto";
   const cookies = parseCookies(request.headers.get("Cookie") || "");
   let token = cookies.sb_token || "";
   let userEmail = cookies.sb_user_email || "";
@@ -104,7 +105,7 @@ export async function onRequest(context) {
           headers: {
             "apikey": SUPABASE_KEY,
             "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
             "x-chat-site": "koboweb-v02-chat"
           },
           body: JSON.stringify({
@@ -197,6 +198,7 @@ export async function onRequest(context) {
       <button type="submit" name="action" value="login">Log In</button>
       <button type="submit" name="action" value="signup" style="background:#fff;color:#000;">Sign Up</button>
     </form>
+    <p><a href="/">Back to Homepage</a></p>
   </div>
 </body>
 </html>`);
@@ -246,9 +248,14 @@ export async function onRequest(context) {
         badgeHtml = `<span class="glow-admin">[ADMIN]</span>`;
       }
 
-      const timeStr = m.created_at
-        ? new Date(m.created_at).toLocaleTimeString("en-US", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit" })
-        : "";
+      let timeStr = "";
+      if (m.created_at) {
+        try {
+          timeStr = new Date(m.created_at).toLocaleTimeString("en-US", { timeZone: userTz, hour: "2-digit", minute: "2-digit" });
+        } catch (e) {
+          timeStr = new Date(m.created_at).toLocaleTimeString("en-US", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit" });
+        }
+      }
       const delBtn = (userRole === "admin" || userRole === "owner")
         ? `<form method="POST" action="/" style="display:inline-block;margin:0 0 0 6px;">
              <input type="hidden" name="action" value="delete">
