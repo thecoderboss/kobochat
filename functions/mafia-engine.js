@@ -31,7 +31,12 @@ async function askBotMafiaLine(sbUrl, sbKey, token, botName, isHacker, contextTe
 
 export async function handleMafiaAction(action, form, userEmail, token, sbUrl, sbKey, reqUrl) {
   const me = userEmail.split("@")[0];
-  const headers = { "apikey": sbKey, "Authorization": `Bearer ${token}`, "Content-Type": "application/json" };
+  const headers = {
+    "apikey": sbKey,
+    "Authorization": `Bearer ${token}`,
+    "Content-Type": "application/json",
+    "x-chat-site": "koboweb-v02-chat"
+  };
   const res = await fetch(`${sbUrl}/rest/v1/kobo_mafia?id=eq.1`, { headers });
   const rows = await res.json();
   const g = (rows && rows[0]) || { status: "lobby", players: [], hackers: [], tasks_done: 0, tasks_goal: 6, sabotages: 0, votes: {} };
